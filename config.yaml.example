@@ -173,7 +173,7 @@ connectors:
     max_stores: 6
     batch_size: 4             # références par requête
     failure_threshold: 2      # source principale : alerte technique dès 2 échecs (~5 min)
-    call_min_interval_s: 30   # appels Apple espacés de 30 s (autres sites : CALLMEBOT_MIN_INTERVAL_MINUTES)
+    call_min_interval_s: 70   # appels Apple espacés de 70 s (CallMeBot refuse < 65 s) ; autres : CALLMEBOT_MIN_INTERVAL_MINUTES
     # fallback_url: ""        # désactive l'endpoint de secours pickup-message
     # Si fulfillment-messages bloque (HTTP 541) : surveiller le retrait seul via
     # base_url: "https://www.apple.com/fr/shop/retail/pickup-message" (+ fallback_url: "", batch_size: 8)
