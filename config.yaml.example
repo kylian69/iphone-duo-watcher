@@ -174,6 +174,8 @@ connectors:
     batch_size: 4             # références par requête
     failure_threshold: 2      # source principale : alerte technique dès 2 échecs (~5 min)
     # fallback_url: ""        # désactive l'endpoint de secours pickup-message
+    # Si fulfillment-messages bloque (HTTP 541) : surveiller le retrait seul via
+    # base_url: "https://www.apple.com/fr/shop/retail/pickup-message" (+ fallback_url: "", batch_size: 8)
 
   email:
     enabled: true             # désactivé automatiquement si IMAP_* est vide dans .env

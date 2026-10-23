@@ -22,6 +22,11 @@ Secours : si l'endpoint principal ne répond plus au format attendu, l'ancien en
 alerte technique signale la bascule. Une référence absente de la réponse (référence
 fausse ou retirée par Apple) déclenche aussi une alerte technique, une fois par démarrage.
 La dernière réponse brute est enregistrée dans DATA_DIR/apple_last.json (diagnostic).
+
+Avant l'ouverture des ventes, le retrait affiche « Revenez vérifier la disponibilité le
+24/10 » : dès que ce message change pour un modèle/magasin, une alerte HAUTE (avec appel)
+est émise, quel que soit le nouveau message. Les messages sont conservés dans la base
+(meta `apple_messages_retrait`) pour survivre aux redémarrages.
 """
 
 from __future__ import annotations
@@ -38,6 +43,8 @@ from .base import Connector, FormatError, register
 DEFAULT_BUY_URL = "https://www.apple.com/fr/shop/buy-iphone/iphone-duo"
 PRIMARY_URL = "https://www.apple.com/fr/shop/fulfillment-messages"
 FALLBACK_URL = "https://www.apple.com/fr/shop/retail/pickup-message"
+WAIT_RE = re.compile(r"revenez v[ée]rifier", re.I)
+WAIT_META = "apple_messages_retrait"
 
 
 @register("apple")
@@ -49,6 +56,7 @@ class AppleConnector(Connector):
         self._events: list[Event] = []
         self._warned: set[str] = set()  # alertes déjà émises depuis le démarrage
         self.last_raw: list[str] = []
+        self.store = None  # injecté par le planificateur (suivi des messages « Revenez vérifier »)
 
     def tracked_models(self) -> list[ModelConfig]:
         return [m for m in self.app.models if m.apple_part]
@@ -81,7 +89,32 @@ class AppleConnector(Connector):
                 items.extend(await self._check_group(models[i : i + batch]))
             self._dump_raw()
         self._check_missing_parts(models, items)
+        self._watch_wait_messages(items)
         return items
+
+    def _watch_wait_messages(self, items: list[ItemState]) -> None:
+        """Alerte HAUTE dès qu'un message « Revenez vérifier… » du retrait est mis à jour."""
+        if self.store is None:
+            return
+        current = {f"{i.model_id}|{i.store}": i.date_text or "" for i in items if i.channel is Channel.PICKUP}
+        try:
+            previous = json.loads(self.store.get_meta(WAIT_META) or "{}")
+        except json.JSONDecodeError:
+            previous = {}
+        changes = [(key, old, current[key]) for key, old in previous.items()
+                   if WAIT_RE.search(old) and key in current and current[key] != old]
+        self.store.set_meta(WAIT_META, json.dumps({**previous, **current}, ensure_ascii=False))
+        if not changes:
+            return
+        names = {m.id: m.name for m in self.app.models}
+        lines = [f"• {names.get(k.split('|')[0], k.split('|')[0])} — {k.split('|')[1]} : "
+                 f"« {new or 'message retiré'} »" for k, _, new in sorted(changes)]
+        self._events.append(Event(
+            Priority.HIGH, "Apple : la disponibilité en retrait vient d'être mise à jour",
+            f"Ancien message : « {changes[0][1]} »\n" + "\n".join(lines[:16])
+            + (f"\n… et {len(lines) - 16} autre(s)" if len(lines) > 16 else ""),
+            url=self.opts.get("buy_url") or DEFAULT_BUY_URL,
+            call_text="Apple a mis à jour la disponibilité de l'iPhone Duo en retrait", kind="urgent"))
 
     async def _check_group(self, group: list[ModelConfig]) -> list[ItemState]:
         try:

@@ -327,3 +327,28 @@ def test_apple_blocked_alerts_after_two_failures(env):
     run(svc.run_once(conn))
     assert len(_tech(svc)) == 1 and "bloqué" in _tech(svc)[0].title
     assert not any(r.url.path.endswith("pickup-message") for _, r in apis.requests)  # pas de contournement
+
+
+# --- Apple : message « Revenez vérifier » avant l'ouverture (pickup-message réel, 24/10) ---
+
+PICKUP_URL = "https://www.apple.com/fr/shop/retail/pickup-message"
+
+
+def test_real_apple_wait_message_change_is_urgent(env):
+    wait = (FIX / "apple_pickup_wait_real_20261024.json").read_text(encoding="utf-8")
+    svc, apis, store = env({"apple": {"base_url": PICKUP_URL, "batch_size": 8}},
+                           routes={"/fr/shop/retail/pickup-message": (200, wait)})
+    run(_once(svc, "apple"))
+    run(_once(svc, "apple"))
+    # Avant l'ouverture : aucun message, aucun appel, aucune requête sur l'endpoint bloqué
+    assert Priority.HIGH not in _sent_priorities(svc) and apis.by("callmebot") == []
+    assert not any(r.url.path.endswith("fulfillment-messages") for _, r in apis.requests)
+
+    # Apple met à jour le message d'un seul modèle dans un seul magasin
+    changed = wait.replace("Revenez vérifier la disponibilité le 24/10", "Indisponible aujourd’hui", 1)
+    apis.routes["/fr/shop/retail/pickup-message"] = (200, changed)
+    run(_once(svc, "apple"))
+    run(_once(svc, "apple"))  # alerte une seule fois
+    high = [ev for ch, ev in svc.notifier.sent if ch == "telegram" and ev.priority is Priority.HIGH]
+    assert len(high) == 1 and "mise à jour" in high[0].title and "Indisponible aujourd’hui" in high[0].body
+    assert len(apis.by("callmebot")) == 1
