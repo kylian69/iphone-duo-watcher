@@ -31,6 +31,7 @@ def setup_logging(level: str) -> None:
         datefmt="%Y-%m-%d %H:%M:%S",
     )
     logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)  # bavard en DEBUG, sans intérêt ici
 
 
 class DryRunNotifier(Notifier):

@@ -11,6 +11,9 @@ def test_relative():
     assert parse_delay("Livré sous 3 jours", TODAY) == 3
     assert parse_delay("Expédié sous 24h", TODAY) == 1
     assert parse_delay("Expédition : 4–5 semaines", TODAY) == 28
+    # Bouygues (vendredi 23/10) : « livré à partir de lundi »
+    assert parse_delay("livré à partir de lundi", TODAY) == 3
+    assert parse_delay("livré vendredi", TODAY) == 7
 
 
 def test_absolute():
@@ -23,6 +26,9 @@ def test_absolute():
 
 def test_none():
     assert parse_delay("Livraison gratuite", TODAY) is None
+    # Boulanger, contenu du carton : « sép » de « séparément » n'est pas septembre
+    assert parse_delay("Livré avec : Notice, Câble fourni Vendu séparement : Adaptateur ver", TODAY) is None
+    assert parse_delay("Expédition : sept. 2027", TODAY) == 313
     assert parse_delay(None, TODAY) is None
 
 

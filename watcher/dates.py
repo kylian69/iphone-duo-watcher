@@ -25,6 +25,7 @@ MONTHS = {
     "dec": 12, "decembre": 12,
 }
 _MONTH_RE = "|".join(sorted(MONTHS, key=len, reverse=True))
+WEEKDAYS = {"lundi": 0, "mardi": 1, "mercredi": 2, "jeudi": 3, "vendredi": 4, "samedi": 5, "dimanche": 6}
 
 
 def _norm(text: str) -> str:
@@ -53,6 +54,9 @@ def parse_delay(text: str | None, today: date | None = None) -> int | None:
 
     if re.search(r"aujourd'?hui|today|dans l'heure", t):
         candidates.append(0)
+    # « livré à partir de lundi » → prochain lundi (1 à 7 jours)
+    for m in re.finditer(rf"\b({'|'.join(WEEKDAYS)})\b", t):
+        candidates.append((WEEKDAYS[m.group(1)] - today.weekday() - 1) % 7 + 1)
     if re.search(r"apres[- ]demain", t):
         candidates.append(2)
     elif re.search(r"\bdemain\b|tomorrow", t):
@@ -83,7 +87,8 @@ def parse_delay(text: str | None, today: date | None = None) -> int | None:
             d = _roll_year(d, today)
         candidates.append((d - today).days)
 
-    for m in re.finditer(rf"\b(\d{{1,2}})(?:er)?\s+({_MONTH_RE})\.?\w*(?:\s+(\d{{4}}))?", t):
+    # Mois = mot entier (« sept. », « septembre ») : « séparément » n'est pas septembre
+    for m in re.finditer(rf"\b(\d{{1,2}})(?:er)?\s+({_MONTH_RE})\b\.?(?:\s+(\d{{4}}))?", t):
         day, month = int(m.group(1)), MONTHS[m.group(2)]
         year = int(m.group(3)) if m.group(3) else today.year
         try:
@@ -96,7 +101,7 @@ def parse_delay(text: str | None, today: date | None = None) -> int | None:
 
     if not candidates:
         # « Expédition : janvier » → début du mois
-        m = re.search(rf"\b({_MONTH_RE})\w*\.?(?:\s+(\d{{4}}))?", t)
+        m = re.search(rf"\b({_MONTH_RE})\b\.?(?:\s+(\d{{4}}))?", t)
         if m and re.search(r"livr|exped|dispo|retrait|envoi", t):
             month = MONTHS[m.group(1)]
             year = int(m.group(2)) if m.group(2) else today.year

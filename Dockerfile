@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Image par défaut : légère, sans navigateur.
 # Image avec Playwright (optionnelle) : docker compose --profile playwright ...
-FROM python:3.12-slim AS base
+# bookworm figé : Playwright 1.48 ne gère pas Debian 13 (trixie), nouvelle base de 3.12-slim
+FROM python:3.12-slim-bookworm AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
     CONFIG_PATH=/config/config.yaml DATA_DIR=/data
 WORKDIR /app

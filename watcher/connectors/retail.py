@@ -110,6 +110,13 @@ class RetailConnector(Connector):
     preorder_patterns: ClassVar[list[str]] = PREORDER_DEFAULT
     available_patterns: ClassVar[list[str]] = AVAILABLE_DEFAULT
     delivery_patterns: ClassVar[list[str]] = DELIVERY_DEFAULT
+    # Badge de précommande dans le HTML brut : prime sur un JSON-LD « InStock » trompeur
+    preorder_markers: ClassVar[list[str]] = []
+    # Libellé de rupture dans le HTML brut : prime sur un JSON-LD « PreOrder » / « InStock » faux
+    unavailable_markers: ClassVar[list[str]] = []
+    # En précommande, motifs de délai à utiliser à la place de delivery_patterns
+    # (évite qu'un bandeau générique « livré en 24h » masque la vraie date d'expédition)
+    preorder_delivery_patterns: ClassVar[list[str]] = []
     price_with_plan_patterns: ClassVar[list[str]] = [
         r"avec (?:un )?forfait[^€]{0,80}?(\d[\d  .]*(?:,\d{2})?)\s?€",
         r"(\d[\d  .]*(?:,\d{2})?)\s?€[^€]{0,40}?avec (?:un )?forfait",
@@ -203,11 +210,18 @@ class RetailConnector(Connector):
 
         if status is Status.UNKNOWN:
             raise FormatError(f"État de stock introuvable sur la page ({m.id})")
+        if any(p.search(page) for p in self._pats("unavailable_markers", self.unavailable_markers)):
+            status = Status.UNAVAILABLE
+        elif status is Status.AVAILABLE and any(p.search(page) for p in self._pats("preorder_markers", self.preorder_markers)):
+            status = Status.PREORDER
 
         delay, date_text = None, None
         if status in (Status.AVAILABLE, Status.PREORDER):
             snippets = []
-            for p in self._pats("delivery_patterns", self.delivery_patterns):
+            key, default = "delivery_patterns", self.delivery_patterns
+            if status is Status.PREORDER and (self.opts.get("preorder_delivery_patterns") or self.preorder_delivery_patterns):
+                key, default = "preorder_delivery_patterns", self.preorder_delivery_patterns
+            for p in self._pats(key, default):
                 snippets += [mt.group(0).strip() for mt in p.finditer(text)]
             parsed = [(parse_delay(s), s) for s in snippets]
             parsed = [(d, s) for d, s in parsed if d is not None]

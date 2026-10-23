@@ -1,6 +1,6 @@
 """Critères d'acceptation du cahier des charges, sur données simulées."""
 
-from watcher.models import Priority
+from watcher.models import Priority, Status
 from watcher.notify import Notifier
 
 from .conftest import FIX, make_settings, run
@@ -205,3 +205,64 @@ def test_startup_dashboard(env):
     board = run(startup())
     assert "Apple Store — OK" in board and "Emails d'alerte — DÉSACTIVÉ" in board
     assert "256 Go Ciel nocturne" in board and "Part-Dieu : indisponible" in board
+
+
+# --- Pages réelles capturées le 23/10/2026 (validation sur le homelab) -----------------
+
+def _real(env, site, pages: dict):
+    fixtures = {mid: str(FIX / f) for mid, f in pages.items()}
+    svc, apis, store = env({site: {"fixtures": fixtures}}, models_patch=_only(site, tuple(pages)))
+    run(_once(svc, site))
+    return apis, {i.model_id: i for i in store.items(site)}, store
+
+
+def test_real_boulanger_preorder_badge_beats_jsonld(env):
+    # JSON-LD « InStock », badge « Précommande », aucune date ; « Livré avec : … séparément »
+    # ne doit plus donner « 0 j » (faux appel urgent avant correction)
+    apis, items, _ = _real(env, "boulanger", {"duo-256-ciel": "boulanger_preorder_real_20261023.html"})
+    item = items["duo-256-ciel"]
+    assert item.status is Status.PREORDER and item.delay_days is None and item.price == 2339.0
+    assert apis.by("callmebot") == []
+
+
+def test_real_sfr_preorder_uses_shipping_date(env):
+    apis, items, _ = _real(env, "sfr", {"duo-256-ciel": "sfr_preorder_real_20261023.html",
+                                        "duo-256-blanc": "sfr_outofstock_real_20261023.html",
+                                        "duo-2to-ciel": "sfr_instock_real_20261023.html"})
+    # JSON-LD « PreOrder » mais fiche « En rupture de stock » : la fiche fait foi
+    assert items["duo-256-blanc"].status is Status.UNAVAILABLE
+    pre = items["duo-256-ciel"]
+    assert pre.status is Status.PREORDER and pre.price == 2339.0
+    assert "07/12/2026" in (pre.date_text or "")  # et non « Livraison gratuite en 24h »
+    stock = items["duo-2to-ciel"]
+    assert stock.status is Status.AVAILABLE and stock.delay_days == 1 and stock.price == 3839.0
+    assert apis.by("callmebot") == []  # 2 To : jamais d'appel ; précommande lointaine : pas d'appel
+
+
+def test_real_bouygues_variant_data(env):
+    _, items, store = _real(env, "bouygues", {"duo-256-blanc": "bouygues_real_20261023.html",
+                                              "duo-256-ciel": "bouygues_real_20261023.html"})
+    item = items["duo-256-blanc"]  # variante par défaut : seule à publier son stock sans JS
+    assert item.status is Status.AVAILABLE and item.date_text == "livré à partir du 09/11"
+    assert item.price == 2339.0 and item.price_with_plan is None  # et non 599,90 € (apport financement)
+    assert "duo-256-ciel" not in items  # stock chargé en JavaScript → ignoré, sans masquer l'autre
+    assert store.get_health("bouygues").state == "OK"
+
+
+def test_real_amazon_out_of_stock(env):
+    apis, items, _ = _real(env, "amazon", {"duo-256-ciel": "amazon_unavailable_real_20261023.html"})
+    assert items["duo-256-ciel"].status is Status.UNAVAILABLE
+    assert apis.requests == []
+
+
+def test_real_orange_rendered_page(env):
+    # Rendu Playwright : bandeaux « Retrait sous 2h » / « Livraison sous 3 à 5 jours »
+    # ignorés (faux appel avant correction) ; 1 619 € = prix avec forfait
+    opts = {"delivery_patterns": [r'livr[ée]e?s? (?:à|a) partir du\s+(?:\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{1,2}(?:er)?\s+[a-zéû]+\.?(?:\s+\d{4})?)',
+                                  r'livr[ée]e?s? (?:d[èe]s|le) (?:demain|aujourd|\d)[^.<\n"]{0,30}'],
+            "fixtures": {"duo-256-ciel": str(FIX / "orange_rendered_real_20261023.html")}}
+    svc, apis, store = env({"orange": opts}, models_patch=_only("orange", ("duo-256-ciel",)))
+    run(_once(svc, "orange"))
+    item = store.items("orange")[0]
+    assert item.status is Status.AVAILABLE and item.date_text == "Livré à partir du 16 novembre"
+    assert item.price is None and item.price_with_plan == 1619.0

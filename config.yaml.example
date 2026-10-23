@@ -27,13 +27,12 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-256go-ciel-nocturne
       boulanger: https://www.boulanger.com/ref/1245563
       darty: https://www.darty.com/nav/achat/telephonie/telephone_mobile_seul/iphone/apple_iphduo_256_noir.html
-      # Page générique iPhone Duo (tous coloris) — remplacer par l'URL de la variante si elle existe
-      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-ciel-nocturne-256-go
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/256Go/BLEU/
-      orange:      # À RENSEIGNER (page produit introuvable par recherche)
-      fnac:        # À RENSEIGNER
-      cdiscount:   # À RENSEIGNER
-      amazon:      # À RENSEIGNER (optionnel, Keepa recommandé)
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-ciel-nocturne-256-go
+      fnac:        # À RENSEIGNER (Fnac bloque en 403 : alertes email)
+      cdiscount:   # À RENSEIGNER (aucune fiche produit trouvée)
+      amazon: https://www.amazon.fr/dp/B0HJBMWXJQ
 
   - id: duo-256-blanc
     name: iPhone Duo 256 Go Blanc stellaire
@@ -43,14 +42,14 @@ models:
     email_match: { capacity: '256\s?(go|gb)', color: 'blanc|stellaire|white|star' }
     urls:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-256go-blanc-stellaire
-      boulanger: https://www.boulanger.com/ref/1243118   # À VÉRIFIER (numérotation différente des autres)
+      boulanger: https://www.boulanger.com/ref/1243118   # vérifiée le 23/10/2026 (titre de la fiche)
       darty: https://www.darty.com/nav/achat/telephonie/telephone_mobile_seul/iphone/apple_iphduo_256_blanc.html
-      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo
-      sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/256Go/BLANC/   # À VÉRIFIER (déduite)
-      orange:
-      fnac:
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-blanc-stellaire-256-go
+      sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/256Go/BLANC/
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-blanc-stellaire-256-go
+      fnac: https://www.fnac.com/Apple-iPhone-Duo-5G-Double-eSIM-256-Go-Blanc-stellaire/a23428336/w-4
       cdiscount:
-      amazon:
+      amazon: https://www.amazon.fr/dp/B0HJBSQ8T1
 
   - id: duo-512-ciel
     name: iPhone Duo 512 Go Ciel nocturne
@@ -63,11 +62,13 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-512go-ciel-nocturne
       boulanger: https://www.boulanger.com/ref/1245565
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/512Go/BLEU/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-ciel-nocturne-512-go
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-ciel-nocturne-512-go
 
   - id: duo-512-blanc
     name: iPhone Duo 512 Go Blanc stellaire
     short: 512 Go Blanc stellaire
-    apple_part: MK2F4F/A      # À VÉRIFIER (déduite de la série MK2D4…MK2L4, non confirmée)
+    apple_part: MK2F4F/A      # confirmée sur la page produit Apple le 23/10/2026
     priority: low
     allow_call: true
     email_match: { capacity: '512\s?(go|gb)', color: 'blanc|stellaire|white|star' }
@@ -75,6 +76,9 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-512go-blanc-stellaire
       boulanger: https://www.boulanger.com/ref/1245564
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/512Go/BLANC/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-blanc-stellaire-512-go
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-blanc-stellaire-512-go
+      amazon: https://www.amazon.fr/dp/B0HJB4DSJ4
 
   - id: duo-1to-ciel
     name: iPhone Duo 1 To Ciel nocturne
@@ -87,6 +91,8 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-1to-ciel-nocturne
       boulanger: https://www.boulanger.com/ref/1245567
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/1000Go/BLEU/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-ciel-nocturne-1-to
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-ciel-nocturne-1-to
 
   - id: duo-1to-blanc
     name: iPhone Duo 1 To Blanc stellaire
@@ -99,6 +105,9 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-1to-blanc-stellaire
       boulanger: https://www.boulanger.com/ref/1245566
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/1000Go/BLANC/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-blanc-stellaire-1-to
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-blanc-stellaire-1-to
+      fnac: https://www.fnac.com/Apple-iPhone-Duo-5G-Double-eSIM-1-To-Blanc-stellaire/a23428700/w-4
 
   - id: duo-2to-ciel
     name: iPhone Duo 2 To Ciel nocturne
@@ -109,8 +118,10 @@ models:
     email_match: { capacity: '2\s?(to|tb)', color: 'ciel|nocturne|night|noir|bleu|midnight' }
     urls:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-2to-ciel-nocturne
-      boulanger:   # À RENSEIGNER
-      sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/2000Go/BLEU/   # À VÉRIFIER (déduite)
+      boulanger: https://www.boulanger.com/ref/1245569
+      sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/2000Go/BLEU/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-ciel-nocturne-2-to
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-ciel-nocturne-2-to
 
   - id: duo-2to-blanc
     name: iPhone Duo 2 To Blanc stellaire
@@ -123,6 +134,9 @@ models:
       apple: https://www.apple.com/fr/shop/buy-iphone/iphone-duo/%C3%A9cran-de-7,6-pouces-2to-blanc-stellaire
       boulanger: https://www.boulanger.com/ref/1245568
       sfr: https://www.red-by-sfr.fr/telephones/apple-iphone-duo/2000Go/BLANC/
+      bouygues: https://www.bouyguestelecom.fr/telephones-mobiles/apple-iphone-duo-blanc-stellaire-2-to
+      orange: https://boutique.orange.fr/mobile/details/apple-iphone-duo-blanc-stellaire-2-to
+      amazon: https://www.amazon.fr/dp/B0HJBDPLFS
 
 # -----------------------------------------------------------------------------
 # Règles d'alerte
@@ -190,10 +204,19 @@ connectors:
         require_product: 'iphone\s*duo'
         link_domains: ["amazon.fr", "keepa.com"]
 
+  # Orange : fiche générée en JavaScript → navigateur headless (validé le 23/10/2026).
+  # Le prix affiché (JSON-LD) est celui avec forfait ; le prix sans forfait n'est pas publié.
+  # Pour l'activer : enabled: true + image « playwright » (README, section 7).
   orange:
-    enabled: true
+    enabled: false
+    fetcher: playwright
     interval: [600, 900]
     jitter: 120
+    # Seule la ligne de livraison de la fiche : les bandeaux « Retrait sous 2h » et
+    # « Livraison sous 3 à 5 jours » sont affichés sur toutes les fiches
+    delivery_patterns:
+      - 'livr[ée]e?s? (?:à|a) partir du\s+(?:\d{1,2}/\d{1,2}(?:/\d{2,4})?|\d{1,2}(?:er)?\s+[a-zéû]+\.?(?:\s+\d{4})?)'
+      - 'livr[ée]e?s? (?:d[èe]s|le) (?:demain|aujourd|\d)[^.<\n"]{0,30}'
   bouygues:
     enabled: true
     interval: [600, 900]
@@ -207,9 +230,9 @@ connectors:
     interval: [600, 900]
     jitter: 120
 
-  # Protection anti-bot probable : désactivés par défaut. Lancez
-  # `docker compose run --rm watcher check-sites fnac darty cdiscount amazon`
-  # depuis le homelab ; n'activez que ceux qui répondent sans blocage.
+  # Protection anti-bot : désactivés, alertes email uniquement. Testés depuis le
+  # homelab le 23/10/2026 : Fnac 403, Darty 403, Amazon CAPTCHA, Cdiscount sans
+  # fiche produit. Ne pas contourner ; relancer `check-sites` pour re-tester.
   fnac:
     enabled: false
     interval: [900, 1200]
