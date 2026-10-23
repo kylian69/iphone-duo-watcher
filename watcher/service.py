@@ -158,10 +158,19 @@ class Service:
         for line in self.notifier.describe():
             log.info("Canal %s", line)
         # Premier passage en parallèle pour que la notification de démarrage contienne l'état réel
-        delays = await asyncio.gather(*(self.run_once(c) for c in self.connectors))
+        loop = asyncio.get_running_loop()
+
+        async def first(c: Connector) -> tuple[float, float]:
+            return await self.run_once(c), loop.time()
+
+        results = await asyncio.gather(*(first(c) for c in self.connectors))
         board = self.dashboard()
         log.info("Tableau de bord :\n%s", board)
         await self.notifier.dispatch(Event(Priority.LOW, "Surveillance iPhone Duo démarrée", board, kind="startup"))
+        # Délai compté depuis la fin du passage de chaque site, pas du plus lent (Playwright ~2 min) :
+        # sinon Apple attendait ~3 min au lieu de 60–105 s après chaque démarrage
+        now = loop.time()
+        delays = [max(0.0, d - (now - done)) for d, done in results]
         tasks = [asyncio.create_task(self.loop(c, d)) for c, d in zip(self.connectors, delays)]
         tasks.append(asyncio.create_task(self.heartbeat_loop()))
         await asyncio.gather(*tasks)

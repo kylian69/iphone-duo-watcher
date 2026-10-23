@@ -462,3 +462,33 @@ def test_ntfy_ignored_without_topic_and_for_medium(env):
     n: Notifier = svc.notifier
     res = run(n.dispatch(Event(Priority.HIGH, "t", "b", call_text="x")))
     assert res["ntfy"].startswith("ignoré") and n._alarm_task is None
+
+
+def test_first_delay_counts_from_each_connector(env):
+    # Au démarrage, Apple ne doit pas attendre la fin du site le plus lent (Playwright)
+    import asyncio
+
+    svc, apis, _ = env({"apple": {"fixture": str(FIX / "apple_unavailable.json")}})
+    apple = svc.connectors[0]
+
+    class Slow:
+        name = "lent"
+
+    started: dict[str, float] = {}
+
+    async def fake_run_once(conn):
+        if conn is not apple:
+            await asyncio.sleep(0.5)
+        return 1.0
+
+    async def fake_loop(conn, first_delay):
+        started[conn.name] = first_delay
+
+    async def no_heartbeat():
+        return None
+
+    svc.connectors.append(Slow())
+    svc.run_once, svc.loop, svc.heartbeat_loop = fake_run_once, fake_loop, no_heartbeat
+    svc.dashboard = lambda: ""
+    run(svc.run())
+    assert started["apple"] < 0.6 and started["lent"] > 0.9
