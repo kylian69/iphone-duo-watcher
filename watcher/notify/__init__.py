@@ -102,9 +102,9 @@ class Notifier:
             text = self.group_call_text([t for t, _ in pending])
             self.store.set_meta("last_call_ts", str(time.time()))
             try:
-                await self.callmebot.call(text)
+                reply = await self.callmebot.call(text)
                 self.sent.append(("callmebot", text))
-                log.info("Appel Telegram lancé : %s", text)
+                log.info("Appel Telegram lancé : %s (réponse CallMeBot : %s)", text, reply)
                 retries = 0
             except Exception as exc:
                 log.error("Échec de l'appel CallMeBot : %s", exc)
@@ -112,6 +112,16 @@ class Notifier:
                 if gap < self.s.callmebot_min_interval_min * 60 and retries < 3:
                     retries += 1
                     self._pending_calls = pending + self._pending_calls
+                else:
+                    retries = 0
+                    await self._call_failed(text, exc)
+
+    async def _call_failed(self, text: str, exc: Exception) -> None:
+        """L'appel n'a pas pu partir : prévient par message (Telegram/Discord) pour ne rien rater."""
+        await self.dispatch(Event(
+            Priority.TECH, "Appel d'alerte impossible",
+            f"L'appel « {text} » a été refusé par CallMeBot. Consultez l'alerte reçue juste avant.\n{exc}",
+            kind="tech"))
 
     @staticmethod
     def group_call_text(texts: list[str]) -> str:

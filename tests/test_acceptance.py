@@ -129,7 +129,10 @@ def test_broken_channel_does_not_block_others(env):
 def test_callmebot_failure_does_not_block_messages(env):
     svc, apis, _ = env({"apple": {"fixture": str(FIX / "apple_pickup_available.json")}}, fail=("callmebot",))
     run(_once(svc, "apple"))
-    assert len(apis.by("telegram")) == 1 and len(apis.by("discord")) == 1
+    run(svc.notifier.wait_calls())
+    sent = [ev for ch, ev in svc.notifier.sent if ch == "telegram"]
+    assert sent[0].priority is Priority.HIGH and len(apis.by("discord")) >= 1  # l'alerte part quand même
+    assert [ev.title for ev in sent if ev.kind == "tech"] == ["Appel d'alerte impossible"]
 
 
 def test_misconfigured_channel_skipped(env):
@@ -382,3 +385,19 @@ def test_real_apple_wait_message_change_is_urgent(env):
     high = [ev for ch, ev in svc.notifier.sent if ch == "telegram" and ev.priority is Priority.HIGH]
     assert len(high) == 1 and "mise à jour" in high[0].title and "Indisponible aujourd’hui" in high[0].body
     assert len(apis.by("callmebot")) == 1
+
+
+def test_callmebot_spam_refusal_warns_by_message(env):
+    # Réponse HTTP 200 de CallMeBot du 24/10/2026 (texte reçu par l'utilisateur) : l'appel n'est pas parti
+    spam = (FIX / "callmebot_spam_20261024.html").read_text(encoding="utf-8")
+    svc, apis, _ = env({}, routes={"/start.php": (200, spam)})
+    n: Notifier = svc.notifier
+
+    async def scenario():
+        n.queue_call("iPhone Duo disponible chez Boulanger")  # écart 5 min : pas de nouvel essai
+        await n.wait_calls()
+
+    run(scenario())
+    assert len(apis.by("callmebot")) == 1 and not [t for ch, t in n.sent if ch == "callmebot"]
+    tech = [ev for ch, ev in n.sent if ch == "telegram" and ev.kind == "tech"]
+    assert len(tech) == 1 and "impossible" in tech[0].title and "@CallMeBot_API16" in tech[0].body

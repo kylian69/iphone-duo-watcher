@@ -134,7 +134,11 @@ class CallMeBotChannel:
             return "CALLMEBOT_TELEGRAM_USER manquant"
         return None
 
-    async def call(self, text: str) -> None:
+    # Réponses de refus (HTTP 200) : erreur, compte non autorisé, signalement « spam »
+    # (« Someone reported CallMeBot as spammer… add @CallMeBot_API16 », vu le 24/10/2026)
+    REFUSAL_MARKERS = ("error", "not authorized", "invalid", "spam", "add @callmebot")
+
+    async def call(self, text: str) -> str:
         user = self.s.callmebot_user
         if not user.startswith("@") and not user.lstrip("+").isdigit():
             user = "@" + user
@@ -150,8 +154,9 @@ class CallMeBotChannel:
             timeout=60,
         )
         body = r.text.lower()
-        if r.status_code != 200 or "error" in body or "not authorized" in body or "invalid" in body:
+        if r.status_code != 200 or any(mk in body for mk in self.REFUSAL_MARKERS):
             raise ChannelError(f"CallMeBot HTTP {r.status_code}: {_page_text(r.text)[:400]}")
+        return _page_text(r.text)[:200]
 
 
 def _page_text(page: str) -> str:
