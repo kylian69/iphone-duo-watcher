@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 
 import httpx
 
@@ -150,4 +151,10 @@ class CallMeBotChannel:
         )
         body = r.text.lower()
         if r.status_code != 200 or "error" in body or "not authorized" in body or "invalid" in body:
-            raise ChannelError(f"CallMeBot HTTP {r.status_code}: {r.text[:300]}")
+            raise ChannelError(f"CallMeBot HTTP {r.status_code}: {_page_text(r.text)[:400]}")
+
+
+def _page_text(page: str) -> str:
+    """Texte lisible d'une réponse HTML (le message de CallMeBot, sans les scripts)."""
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", " ", page, flags=re.S | re.I)
+    return re.sub(r"\s+", " ", text).strip()
