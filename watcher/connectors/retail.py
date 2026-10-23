@@ -157,7 +157,8 @@ class RetailConnector(Connector):
         if self.opts.get("fetcher") == "playwright":
             from ..playwright_fetcher import fetch_with_browser
 
-            return await fetch_with_browser(url, wait_selector=self.opts.get("wait_selector"))
+            return await fetch_with_browser(url, wait_selector=self.opts.get("wait_selector"),
+                                            scroll=bool(self.opts.get("scroll")))
         return (await self.fetch(url)).text
 
     # --- parsing ------------------------------------------------------------

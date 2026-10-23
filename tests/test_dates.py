@@ -14,6 +14,8 @@ def test_relative():
     # Bouygues (vendredi 23/10) : « livré à partir de lundi »
     assert parse_delay("livré à partir de lundi", TODAY) == 3
     assert parse_delay("livré vendredi", TODAY) == 7
+    # Boulanger : jour + date complète → la date, pas « jeudi prochain »
+    assert parse_delay("À partir de jeudi 28 janvier", TODAY) == 97
 
 
 def test_absolute():

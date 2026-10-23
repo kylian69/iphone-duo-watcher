@@ -19,7 +19,7 @@ def is_urgent(item: ItemState, app: AppConfig) -> bool:
     if item.channel is Channel.PICKUP:
         return item.status is Status.AVAILABLE
     if item.delay_days is None:
-        return item.status is Status.AVAILABLE and app.urgent_if_delay_unknown
+        return item.status is Status.AVAILABLE and app.urgent_if_unknown_for(item.connector)
     return item.delay_days <= app.threshold_for(item.connector)
 
 

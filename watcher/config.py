@@ -142,6 +142,12 @@ class AppConfig:
     def threshold_for(self, connector: str) -> int:
         return int(self.thresholds.get(connector, self.thresholds.get("default", 7)))
 
+    def urgent_if_unknown_for(self, connector: str) -> bool:
+        """`connectors.<site>.urgent_if_delay_unknown` prime sur le réglage global."""
+        cfg = self.connectors.get(connector)
+        value = cfg.options.get("urgent_if_delay_unknown") if cfg else None
+        return self.urgent_if_delay_unknown if value is None else bool(value)
+
 
 # Fréquences minimales imposées quelle que soit la config
 MIN_INTERVAL = {"apple": 60.0}

@@ -92,8 +92,13 @@ class SfrConnector(RetailConnector):
 @register("boulanger")
 class BoulangerConnector(RetailConnector):
     label = "Boulanger"
-    # JSON-LD « InStock » même en précommande ; le badge de la fiche fait foi
-    preorder_markers = [r'class="flap__content"[^>]*>\s*Pr[ée]commande']
+    # JSON-LD « InStock » même en précommande ; le badge (retiré par moments) ou le bouton
+    # « sortie nationale » du bloc livraison (page rendue) font foi
+    preorder_markers = [r'class="flap__content"[^>]*>\s*Pr[ée]commande', r"js-national-release"]
+    # Bloc livraison de la fiche (page rendue) ; les bandeaux « retrait express sous 30min »
+    # et « Retrait 30 min en magasin » du site ne correspondent pas
+    delivery_patterns = [r"(?:retrait en magasin|livraison [àa] domicile)(?:\s+offerte?)?\s+[^.<\n]{0,30}?"
+                         r"(?:\d{1,2}(?:er)?\s+[a-zéû]+|\d{1,2}/\d{1,2}|demain|aujourd['’]hui)"]
 
 
 @register("fnac")

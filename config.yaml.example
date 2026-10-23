@@ -225,8 +225,15 @@ connectors:
     enabled: true
     interval: [600, 900]
     jitter: 120
+  # Boulanger : JSON-LD « InStock » même en précommande, badge retiré par moments ; la
+  # date (« à partir de jeudi 28 janvier ») n'apparaît que sur la page rendue (23/10/2026)
   boulanger:
-    enabled: true
+    # Image « playwright » requise (README, section 7) : passer à true avec elle
+    enabled: false
+    fetcher: playwright
+    scroll: true
+    wait_selector: ".product-delivery__text"
+    urgent_if_delay_unknown: false   # sans date lisible : message, jamais d'appel
     interval: [600, 900]
     jitter: 120
 

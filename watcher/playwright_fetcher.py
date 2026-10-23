@@ -16,7 +16,8 @@ _browser = None
 _pw = None
 
 
-async def fetch_with_browser(url: str, wait_selector: str | None = None, timeout_ms: int = 45000) -> str:
+async def fetch_with_browser(url: str, wait_selector: str | None = None, timeout_ms: int = 45000,
+                             scroll: bool = False) -> str:
     global _browser, _pw
     try:
         from playwright.async_api import async_playwright
@@ -35,6 +36,8 @@ async def fetch_with_browser(url: str, wait_selector: str | None = None, timeout
             resp = await page.goto(url, timeout=timeout_ms, wait_until="domcontentloaded")
             if resp and resp.status in (401, 403, 429):
                 raise BlockedError(f"HTTP {resp.status} sur {url}")
+            if scroll:  # blocs chargés à l'affichage (ex. promesse de livraison Boulanger)
+                await page.mouse.wheel(0, 2500)
             if wait_selector:
                 await page.wait_for_selector(wait_selector, timeout=timeout_ms)
             else:

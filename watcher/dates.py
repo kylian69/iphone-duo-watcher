@@ -54,8 +54,9 @@ def parse_delay(text: str | None, today: date | None = None) -> int | None:
 
     if re.search(r"aujourd'?hui|today|dans l'heure", t):
         candidates.append(0)
-    # « livré à partir de lundi » → prochain lundi (1 à 7 jours)
-    for m in re.finditer(rf"\b({'|'.join(WEEKDAYS)})\b", t):
+    # « livré à partir de lundi » → prochain lundi (1 à 7 jours) ; « jeudi 28 janvier »
+    # est une date complète, traitée plus bas
+    for m in re.finditer(rf"\b({'|'.join(WEEKDAYS)})\b(?!\.?\s+\d)", t):
         candidates.append((WEEKDAYS[m.group(1)] - today.weekday() - 1) % 7 + 1)
     if re.search(r"apres[- ]demain", t):
         candidates.append(2)

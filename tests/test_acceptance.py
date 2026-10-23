@@ -266,3 +266,23 @@ def test_real_orange_rendered_page(env):
     item = store.items("orange")[0]
     assert item.status is Status.AVAILABLE and item.date_text == "Livré à partir du 16 novembre"
     assert item.price is None and item.price_with_plan == 1619.0
+
+
+def test_real_boulanger_rendered_delivery_promise(env):
+    # Page rendue (navigateur) : « Retrait en magasin à partir de jeudi 28 janvier » et bouton
+    # « sortie nationale » → précommande lointaine, jamais « jeudi prochain »
+    apis, items, _ = _real(env, "boulanger", {"duo-256-blanc": "boulanger_rendered_real_20261023.html"})
+    item = items["duo-256-blanc"]
+    assert item.status is Status.PREORDER and "janvier" in item.date_text and item.delay_days > 60
+    assert apis.by("callmebot") == []
+
+
+def test_real_boulanger_no_badge_no_date_never_calls(env):
+    # Badge retiré, JSON-LD « InStock », aucune date (HTML statique) : faux appel du 23/10 17:18
+    page = str(FIX / "boulanger_nobadge_real_20261023.html")
+    svc, apis, store = env({"boulanger": {"fixtures": {"duo-256-blanc": page}, "urgent_if_delay_unknown": False}},
+                           models_patch=_only("boulanger", ("duo-256-blanc",)))
+    run(_once(svc, "boulanger"))
+    item = store.items("boulanger")[0]
+    assert item.status is Status.AVAILABLE and item.delay_days is None
+    assert apis.by("callmebot") == [] and Priority.HIGH not in _sent_priorities(svc)
