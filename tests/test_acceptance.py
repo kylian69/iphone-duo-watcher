@@ -182,7 +182,37 @@ def test_call_grouping_and_rate_limit(env):
     calls = apis.by("callmebot")
     assert len(calls) == 1
     assert "Part-Dieu" in calls[0].url.params["text"] and "Boulanger" in calls[0].url.params["text"]
-    assert n._cooldown_left() > 250  # prochain appel différé (limite 5 min)
+    assert n._cooldown_left(300) > 250  # prochain appel différé (limite 5 min)
+
+
+def test_apple_call_gap_30s_only_for_apple(env):
+    import time
+
+    svc, apis, store = env({})
+    n: Notifier = svc.notifier
+    store.set_meta("last_call_ts", str(time.time() - 31))  # appel précédent il y a 31 s
+
+    async def scenario():
+        n.queue_call("iPhone Duo mis à jour chez Apple", 30)
+        await n.wait_calls()
+
+    run(scenario())
+    assert len(apis.by("callmebot")) == 1  # Apple : 30 s suffisent
+    store.set_meta("last_call_ts", str(time.time() - 31))
+    assert n._cooldown_left(n.s.callmebot_min_interval_min * 60) > 250  # autres sites : toujours 5 min
+
+    from watcher.models import Event
+    from watcher.service import Service
+
+    class _C:
+        opts = {"call_min_interval_s": 30}
+
+    class _Other:
+        opts = {}
+
+    ev = Service._with_call_gap(_C(), Event(Priority.HIGH, "t", "b", call_text="x"))
+    assert ev.call_min_interval_s == 30
+    assert Service._with_call_gap(_Other(), Event(Priority.HIGH, "t", "b", call_text="x")).call_min_interval_s is None
 
 
 def test_test_command_hits_every_channel(env):

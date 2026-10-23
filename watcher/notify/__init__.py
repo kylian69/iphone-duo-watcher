@@ -33,7 +33,7 @@ class Notifier:
         self.discord = DiscordChannel(settings, self.client)
         self.callmebot = CallMeBotChannel(settings, self.client)
         self.group_window_s = group_window_s
-        self._pending_calls: list[str] = []
+        self._pending_calls: list[tuple[str, float]] = []  # (texte, écart minimal en s)
         self._call_task: asyncio.Task | None = None
         self.sent: list[tuple[str, Event | str]] = []  # journal (tests / simulation)
 
@@ -70,39 +70,48 @@ class Notifier:
         await asyncio.gather(*(_send(ch) for ch in self.message_channels))
 
         if event.priority is Priority.HIGH and event.call_text:
-            results["callmebot"] = self.queue_call(event.call_text)
+            results["callmebot"] = self.queue_call(event.call_text, event.call_min_interval_s)
         return results
 
     # --- appels -------------------------------------------------------------
-    def queue_call(self, text: str) -> str:
+    def queue_call(self, text: str, min_interval_s: float | None = None) -> str:
         if self.callmebot.problem:
             return f"ignoré ({self.callmebot.problem})"
-        self._pending_calls.append(text)
+        default = self.s.callmebot_min_interval_min * 60
+        self._pending_calls.append((text, default if min_interval_s is None else min_interval_s))
         if self._call_task is None or self._call_task.done():
             self._call_task = asyncio.create_task(self._flush_calls())
         return "programmé"
 
-    def _cooldown_left(self) -> float:
+    def _cooldown_left(self, min_interval_s: float) -> float:
         last = float(self.store.get_meta("last_call_ts") or 0)
-        return max(0.0, last + self.s.callmebot_min_interval_min * 60 - time.time())
+        return max(0.0, last + min_interval_s - time.time())
 
     async def _flush_calls(self) -> None:
+        retries = 0
         while self._pending_calls:
             # Laisse le temps aux disponibilités simultanées d'arriver → un seul appel groupé
             await asyncio.sleep(self.group_window_s)
-            wait = self._cooldown_left()
+            # L'alerte la plus pressée fixe l'écart (Apple : 30 s, autres : CALLMEBOT_MIN_INTERVAL_MINUTES)
+            gap = min(g for _, g in self._pending_calls)
+            wait = self._cooldown_left(gap)
             if wait > 0:
                 log.info("Appel différé de %.0f s (limite CallMeBot)", wait)
                 await asyncio.sleep(wait)
-            texts, self._pending_calls = self._pending_calls, []
-            text = self.group_call_text(texts)
+            pending, self._pending_calls = self._pending_calls, []
+            text = self.group_call_text([t for t, _ in pending])
             self.store.set_meta("last_call_ts", str(time.time()))
             try:
                 await self.callmebot.call(text)
                 self.sent.append(("callmebot", text))
                 log.info("Appel Telegram lancé : %s", text)
+                retries = 0
             except Exception as exc:
                 log.error("Échec de l'appel CallMeBot : %s", exc)
+                # Écart court (Apple) : CallMeBot peut refuser pendant l'appel précédent → nouvel essai
+                if gap < self.s.callmebot_min_interval_min * 60 and retries < 3:
+                    retries += 1
+                    self._pending_calls = pending + self._pending_calls
 
     @staticmethod
     def group_call_text(texts: list[str]) -> str:

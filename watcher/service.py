@@ -79,9 +79,9 @@ class Service:
             ev = diff(old, item, self.app, operator)
             self.store.put_item(item)
             if ev:
-                await self.notifier.dispatch(ev)
+                await self.notifier.dispatch(self._with_call_gap(conn, ev))
         for ev in conn.extra_events():
-            await self.notifier.dispatch(ev)
+            await self.notifier.dispatch(self._with_call_gap(conn, ev))
 
         if self.s.debug:
             log.debug("[%s] état complet :\n%s", conn.name, format_items(items) or "  (aucun modèle)")
@@ -97,6 +97,14 @@ class Service:
                 Priority.TECH, f"Rétablissement : {site_label(conn.name)}",
                 "Le connecteur fonctionne de nouveau normalement.", kind="recovery"))
         return conn.next_delay()
+
+    @staticmethod
+    def _with_call_gap(conn: Connector, ev: Event) -> Event:
+        """`call_min_interval_s` du connecteur (Apple : 30 s) au lieu de la limite globale."""
+        gap = conn.opts.get("call_min_interval_s")
+        if gap is not None and ev.call_min_interval_s is None:
+            ev.call_min_interval_s = max(30.0, float(gap))
+        return ev
 
     async def _on_failure(self, conn: Connector, h: Health, exc: Exception) -> float:
         blocked = isinstance(exc, BlockedError)

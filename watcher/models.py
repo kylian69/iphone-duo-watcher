@@ -78,3 +78,4 @@ class Event:
     url: str | None = None
     call_text: str | None = None  # texte lu par l'appel (priorité haute uniquement)
     kind: str = "change"  # change | urgent | tech | recovery | heartbeat | startup | test
+    call_min_interval_s: float | None = None  # écart minimal avec l'appel précédent (défaut : .env)
