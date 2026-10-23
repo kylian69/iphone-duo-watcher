@@ -27,7 +27,8 @@ class FakeApis:
         name = {"api.telegram.org": "telegram", "discord.com": "discord", "api.callmebot.com": "callmebot"}.get(host, host)
         self.requests.append((name, request))
         if request.url.path in self.routes:
-            code, text = self.routes[request.url.path]
+            route = self.routes[request.url.path]
+            code, text = route(request) if callable(route) else route  # callable : réponse dynamique
             return httpx.Response(code, text=text)
         if name in self.fail:
             return httpx.Response(401, json={"ok": False, "description": "Unauthorized"})

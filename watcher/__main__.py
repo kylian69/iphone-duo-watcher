@@ -189,6 +189,9 @@ async def cmd_simulate(settings, app, args):
         return 1
     await svc.run_once(svc.connectors[0])
     await notifier.wait_calls()
+    if notifier._alarm_task:
+        print("Alarme ntfy en cours : appuyez sur « Vu » pour l'arrêter…")
+        await notifier.wait_alarm()
     await notifier.aclose()
     if not notifier.sent:
         print("\n(aucune notification : pas de changement par rapport à l'état enregistré)")

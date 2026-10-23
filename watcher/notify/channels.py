@@ -1,8 +1,10 @@
-"""Canaux de notification : Telegram (messages), CallMeBot (appel Telegram), Discord (webhook)."""
+"""Canaux de notification : Telegram (messages), CallMeBot (appel Telegram), Discord (webhook),
+ntfy (alarme répétée jusqu'à acquittement)."""
 
 from __future__ import annotations
 
 import html
+import json
 import logging
 import re
 
@@ -157,6 +159,58 @@ class CallMeBotChannel:
         if r.status_code != 200 or any(mk in body for mk in self.REFUSAL_MARKERS):
             raise ChannelError(f"CallMeBot HTTP {r.status_code}: {_short(_page_text(r.text))}")
         return _short(_page_text(r.text))
+
+
+class NtfyChannel:
+    """Notification ntfy en priorité maximale (iOS : « Time Sensitive », passe les modes
+    Concentration). Le bouton « Vu » publie l'identifiant de l'alarme sur `<topic>-vu`,
+    que le service interroge : aucun port à ouvrir sur le homelab."""
+
+    name = "ntfy"
+
+    def __init__(self, s: Settings, client: httpx.AsyncClient):
+        self.s, self.client = s, client
+
+    @property
+    def problem(self) -> str | None:
+        if not self.s.ntfy_enabled:
+            return "désactivé"
+        if not self.s.ntfy_topic:
+            return "NTFY_TOPIC manquant"
+        if not re.fullmatch(r"[-_A-Za-z0-9]{1,64}", self.s.ntfy_topic):
+            return "NTFY_TOPIC invalide (lettres, chiffres, - ou _ uniquement)"
+        return None
+
+    @property
+    def ack_url(self) -> str:
+        return f"{self.s.ntfy_server}/{self.s.ntfy_topic}-vu"
+
+    async def publish(self, title: str, message: str, url: str | None = None,
+                      alarm_id: str | None = None, priority: int = 5) -> None:
+        payload: dict = {"topic": self.s.ntfy_topic, "title": title, "message": message,
+                         "priority": priority, "tags": ["rotating_light"]}
+        if url:
+            payload["click"] = url
+        if alarm_id:
+            payload["actions"] = [{"action": "http", "label": "Vu", "url": self.ack_url,
+                                   "method": "POST", "body": alarm_id, "clear": True}]
+        r = await self.client.post(self.s.ntfy_server, json=payload, timeout=20)
+        if r.status_code != 200:
+            raise ChannelError(f"ntfy HTTP {r.status_code}: {r.text[:200]}")
+
+    async def acknowledged(self, alarm_id: str, since: int) -> bool:
+        """Vrai si « Vu » a été pressé pour cette alarme (messages publiés depuis `since`)."""
+        r = await self.client.get(f"{self.ack_url}/json", params={"poll": "1", "since": str(since)}, timeout=20)
+        if r.status_code != 200:
+            raise ChannelError(f"ntfy HTTP {r.status_code}: {r.text[:200]}")
+        for line in r.text.splitlines():
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if msg.get("event") == "message" and str(msg.get("message", "")).strip() == alarm_id:
+                return True
+        return False
 
 
 def _page_text(page: str) -> str:

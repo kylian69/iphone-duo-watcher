@@ -1,6 +1,6 @@
 """Critères d'acceptation du cahier des charges, sur données simulées."""
 
-from watcher.models import Priority, Status
+from watcher.models import Event, Priority, Status
 from watcher.notify import Notifier
 
 from .conftest import FIX, make_settings, run
@@ -204,7 +204,6 @@ def test_apple_call_gap_70s_only_for_apple(env):
     store.set_meta("last_call_ts", str(time.time() - 71))
     assert n._cooldown_left(n.s.callmebot_min_interval_min * 60) > 200  # autres sites : toujours 5 min
 
-    from watcher.models import Event
     from watcher.service import Service
 
     class _C:
@@ -401,3 +400,65 @@ def test_callmebot_spam_refusal_warns_by_message(env):
     assert len(apis.by("callmebot")) == 1 and not [t for ch, t in n.sent if ch == "callmebot"]
     tech = [ev for ch, ev in n.sent if ch == "telegram" and ev.kind == "tech"]
     assert len(tech) == 1 and "impossible" in tech[0].title and "@CallMeBot_API16" in tech[0].body
+
+
+# --- ntfy : alarme répétée jusqu'à « Vu » -------------------------------------
+
+def _ntfy_env(env, ack: bool):
+    import json
+
+    s = make_settings(ntfy_topic="sujet_test_123", ntfy_repeat_s=0.05, ntfy_max_minutes=0.01)
+    svc, apis, _ = env({}, settings=s)
+    published: list[dict] = []
+
+    def publish(request):
+        published.append(json.loads(request.content))
+        return 200, "{}"
+
+    def poll(request):
+        if not ack or len(published) < 2:
+            return 200, ""
+        alarm_id = published[0]["actions"][0]["body"]
+        return 200, json.dumps({"event": "message", "message": alarm_id}) + "\n"
+
+    apis.routes["/"] = publish
+    apis.routes["/sujet_test_123-vu/json"] = poll
+    return svc, apis, published
+
+
+def test_ntfy_alarm_repeats_until_deadline(env):
+    svc, apis, published = _ntfy_env(env, ack=False)
+    n: Notifier = svc.notifier
+    ev = Event(Priority.HIGH, "iPhone Duo 256 Go disponible en retrait à Part-Dieu", "b",
+               url="https://www.apple.com/fr/shop/buy-iphone/iphone-duo", call_text="x")
+
+    async def scenario():
+        await n.dispatch(ev)
+        await n.wait_alarm()
+
+    run(scenario())
+    assert len(published) >= 3  # renvoyée jusqu'à la limite de temps
+    first = published[0]
+    assert first["topic"] == "sujet_test_123" and first["priority"] == 5
+    assert first["click"].startswith("https://www.apple.com/") and "Part-Dieu" in first["title"]
+    action = first["actions"][0]
+    assert action["label"] == "Vu" and action["url"] == "https://ntfy.sh/sujet_test_123-vu"
+
+
+def test_ntfy_alarm_stops_on_ack(env):
+    svc, apis, published = _ntfy_env(env, ack=True)
+    n: Notifier = svc.notifier
+
+    async def scenario():
+        await n.dispatch(Event(Priority.HIGH, "Apple : mise à jour", "b", call_text="x"))
+        await n.wait_alarm()
+
+    run(scenario())
+    assert len(published) == 2  # « Vu » lu après le 2e envoi → arrêt
+
+
+def test_ntfy_ignored_without_topic_and_for_medium(env):
+    svc, apis, _ = env({})
+    n: Notifier = svc.notifier
+    res = run(n.dispatch(Event(Priority.HIGH, "t", "b", call_text="x")))
+    assert res["ntfy"].startswith("ignoré") and n._alarm_task is None

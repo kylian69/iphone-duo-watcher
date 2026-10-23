@@ -49,6 +49,12 @@ class Settings:
     discord_webhook_url: str = ""
     discord_user_id: str = ""
 
+    ntfy_enabled: bool = True
+    ntfy_server: str = "https://ntfy.sh"
+    ntfy_topic: str = ""  # nom d'abonnement secret (= mot de passe)
+    ntfy_repeat_s: float = 30.0
+    ntfy_max_minutes: float = 15.0
+
     imap_host: str = ""
     imap_port: int = 993
     imap_user: str = ""
@@ -85,6 +91,11 @@ class Settings:
             discord_enabled=_env_bool("DISCORD_ENABLED"),
             discord_webhook_url=_env("DISCORD_WEBHOOK_URL"),
             discord_user_id=_env("DISCORD_USER_ID"),
+            ntfy_enabled=_env_bool("NTFY_ENABLED"),
+            ntfy_server=_env("NTFY_SERVER", "https://ntfy.sh").rstrip("/"),
+            ntfy_topic=_env("NTFY_TOPIC"),
+            ntfy_repeat_s=max(10.0, _env_float("NTFY_REPEAT_SECONDS", 30)),
+            ntfy_max_minutes=_env_float("NTFY_MAX_MINUTES", 15),
             imap_host=_env("IMAP_HOST"),
             imap_port=int(_env_float("IMAP_PORT", 993)),
             imap_user=_env("IMAP_USER"),

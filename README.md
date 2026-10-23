@@ -33,7 +33,7 @@ Sur le homelab (VM Proxmox, ou conteneur LXC avec `nesting=1` et Docker install�
 
 ```bash
 git clone <ce dépôt> iphone-duo-watcher && cd iphone-duo-watcher
-cp .env.example .env               # secrets : Telegram, CallMeBot, Discord, IMAP
+cp .env.example .env               # secrets : Telegram, CallMeBot, ntfy, Discord, IMAP
 cp config.yaml.example config.yaml # modèles, URL, fréquences, règles
 nano .env
 
@@ -122,6 +122,29 @@ d'envoyer.
 CallMeBot est un service gratuit réservé à un usage personnel. Respectez sa
 limite d'appels avec `CALLMEBOT_MIN_INTERVAL_MINUTES`. La voix se règle avec
 `CALLMEBOT_LANG` (`fr-FR-Standard-A` par défaut).
+
+> **24/10/2026** : CallMeBot exige désormais d'écrire à **@CallMeBot_API16**, payant
+> (stars Telegram), sinon l'appel est refusé (« Someone reported CallMeBot as spammer »).
+> Le service détecte ce refus et envoie un message « Appel d'alerte impossible ». Il
+> refuse aussi deux appels vers la même personne à moins de 65 s d'intervalle. Alternative
+> gratuite : l'alarme ntfy ci-dessous (mettre `CALLMEBOT_ENABLED=false` si vous la préférez).
+
+### ntfy : alarme répétée jusqu'à « Vu » (gratuit)
+
+1. Installez l'application **ntfy** (iOS ou Android), sans compte.
+2. Inventez un nom d'abonnement long et imprévisible (20 caractères ou plus :
+   lettres, chiffres, `-` ou `_`). Quiconque le connaît peut lire vos alertes.
+   Mettez-le dans `NTFY_TOPIC`.
+3. Dans l'application : **+** → ce nom, serveur `ntfy.sh` par défaut. Autorisez
+   les notifications. Sur iPhone, autorisez aussi les **notifications urgentes**
+   (« Time Sensitive ») dans Réglages → Notifications → ntfy.
+4. Lancez `docker compose run --rm watcher test-notify` : une notification
+   « Test de la surveillance iPhone Duo » doit s'afficher.
+
+Pour chaque alerte haute, en même temps que l'appel, la notification part en priorité
+maximale et est renvoyée toutes les `NTFY_REPEAT_SECONDS` (30 s) jusqu'à l'appui sur
+**Vu** (appui long ou glissement sur la notification), ou au plus `NTFY_MAX_MINUTES`
+(15 min). Sur iPhone, l'interrupteur silencieux ne laisse que la vibration.
 
 ### Discord : webhook avec @mention
 
@@ -424,7 +447,7 @@ watcher/
   dates.py             « Livraison : 12/11 », « sous 3 jours », « Aujourd'hui »… → jours
   events.py            ancien état vs nouveau → événement (haute / moyenne)
   service.py           une boucle asyncio indépendante par connecteur, santé, heartbeat
-  notify/              Telegram, CallMeBot (limite + regroupement), Discord (@mention)
+  notify/              Telegram, CallMeBot (limite + regroupement), ntfy (alarme), Discord (@mention)
   connectors/
     apple.py           endpoint JSON fulfillment-messages (retrait + livraison)
     retail.py          générique page produit : JSON-LD → HTML, anti-bot → dégradé

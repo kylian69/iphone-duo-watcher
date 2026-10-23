@@ -1,8 +1,11 @@
 """Routage des événements vers les canaux, limitation et regroupement des appels.
 
-| Événement         | Appel | Telegram | Discord |
-| priorité haute    |  oui  |   oui    |   oui   |
-| tout le reste     |  non  |   oui    |   oui   |
+| Événement         | Appel | Alarme ntfy | Telegram | Discord |
+| priorité haute    |  oui  |     oui     |   oui    |   oui   |
+| tout le reste     |  non  |     non     |   oui    |   oui   |
+
+L'alarme ntfy est renvoyée toutes les NTFY_REPEAT_SECONDS jusqu'à l'appui sur « Vu »
+(ou NTFY_MAX_MINUTES) ; une nouvelle alerte haute pendant l'alarme s'y ajoute.
 
 L'échec d'un canal est loggé et n'empêche jamais les autres d'envoyer.
 """
@@ -18,7 +21,7 @@ import httpx
 from ..config import Settings
 from ..models import Event, Priority
 from ..state import StateStore
-from .channels import CallMeBotChannel, DiscordChannel, TelegramChannel
+from .channels import CallMeBotChannel, DiscordChannel, NtfyChannel, TelegramChannel
 
 log = logging.getLogger("notify")
 
@@ -32,9 +35,14 @@ class Notifier:
         self.telegram = TelegramChannel(settings, self.client)
         self.discord = DiscordChannel(settings, self.client)
         self.callmebot = CallMeBotChannel(settings, self.client)
+        self.ntfy = NtfyChannel(settings, self.client)
         self.group_window_s = group_window_s
         self._pending_calls: list[tuple[str, float]] = []  # (texte, écart minimal en s)
         self._call_task: asyncio.Task | None = None
+        self._alarm_titles: list[str] = []
+        self._alarm_url: str | None = None
+        self._alarm_deadline = 0.0
+        self._alarm_task: asyncio.Task | None = None
         self.sent: list[tuple[str, Event | str]] = []  # journal (tests / simulation)
 
     @property
@@ -43,7 +51,7 @@ class Notifier:
 
     def describe(self) -> list[str]:
         out = []
-        for ch in (self.telegram, self.callmebot, self.discord):
+        for ch in (self.telegram, self.callmebot, self.ntfy, self.discord):
             out.append(f"{ch.name}: {'OK' if ch.problem is None else ch.problem}")
         return out
 
@@ -71,7 +79,50 @@ class Notifier:
 
         if event.priority is Priority.HIGH and event.call_text:
             results["callmebot"] = self.queue_call(event.call_text, event.call_min_interval_s)
+            results["ntfy"] = self.start_alarm(event)
         return results
+
+    # --- alarme ntfy ----------------------------------------------------------
+    def start_alarm(self, event: Event) -> str:
+        if self.ntfy.problem:
+            return f"ignoré ({self.ntfy.problem})"
+        self._alarm_titles.append(event.title)
+        self._alarm_url = event.url or self._alarm_url
+        self._alarm_deadline = time.time() + self.s.ntfy_max_minutes * 60
+        if self._alarm_task is None or self._alarm_task.done():
+            self._alarm_task = asyncio.create_task(self._ring())
+        return "alarme lancée"
+
+    async def _ring(self) -> None:
+        alarm_id = f"vu-{int(time.time())}"
+        since = int(time.time()) - 5
+        n = 0
+        while time.time() < self._alarm_deadline:
+            n += 1
+            titles = list(dict.fromkeys(self._alarm_titles))
+            body = "\n".join(f"• {t}" for t in titles[-8:])
+            body += f"\n\nAppuyez sur « Vu » pour arrêter l'alarme (envoi n° {n})."
+            try:
+                await self.ntfy.publish(f"🚨 {titles[-1]}", body, self._alarm_url, alarm_id)
+                self.sent.append(("ntfy", titles[-1]))
+                if n == 1:
+                    log.info("Alarme ntfy lancée : %s", titles[-1])
+            except Exception as exc:
+                log.error("Échec d'envoi ntfy : %s", exc)
+            await asyncio.sleep(self.s.ntfy_repeat_s)
+            try:
+                if await self.ntfy.acknowledged(alarm_id, since):
+                    log.info("Alarme ntfy acquittée (« Vu ») après %d envoi(s)", n)
+                    break
+            except Exception as exc:
+                log.warning("Lecture de l'acquittement ntfy impossible : %s", exc)
+        else:
+            log.warning("Alarme ntfy arrêtée sans acquittement après %d envoi(s)", n)
+        self._alarm_titles = []
+
+    async def wait_alarm(self) -> None:
+        if self._alarm_task:
+            await self._alarm_task
 
     # --- appels -------------------------------------------------------------
     def queue_call(self, text: str, min_interval_s: float | None = None) -> str:
@@ -149,9 +200,20 @@ class Notifier:
                 results["callmebot"] = "appel lancé"
             except Exception as exc:
                 results["callmebot"] = f"échec: {exc}"
+        if self.ntfy.problem:
+            results["ntfy"] = f"ignoré ({self.ntfy.problem})"
+        else:
+            try:  # une seule notification, sans répétition
+                await self.ntfy.publish("🧪 Test de la surveillance iPhone Duo",
+                                        "Si cette notification s'affiche, l'alarme ntfy fonctionne.")
+                results["ntfy"] = "envoyé"
+            except Exception as exc:
+                results["ntfy"] = f"échec: {exc}"
         return results
 
     async def aclose(self) -> None:
+        if self._alarm_task and not self._alarm_task.done():
+            self._alarm_task.cancel()
         if self._call_task and not self._call_task.done():
             try:
                 await asyncio.wait_for(self._call_task, timeout=30)
