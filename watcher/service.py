@@ -18,6 +18,7 @@ from .state import Health, StateStore
 
 log = logging.getLogger("service")
 
+CALL_MIN_GAP_S = 70.0  # CallMeBot : « Two calls to the same user within 65 seconds is not allowed »
 STATE_ICON = {"OK": "✅", "DÉGRADÉ": "⚠️", "DÉSACTIVÉ": "⏸", "EN ATTENTE": "⏳"}
 
 
@@ -100,10 +101,11 @@ class Service:
 
     @staticmethod
     def _with_call_gap(conn: Connector, ev: Event) -> Event:
-        """`call_min_interval_s` du connecteur (Apple : 30 s) au lieu de la limite globale."""
+        """`call_min_interval_s` du connecteur (Apple) au lieu de la limite globale. Plancher 70 s :
+        CallMeBot refuse deux appels vers la même personne à moins de 65 s d'intervalle."""
         gap = conn.opts.get("call_min_interval_s")
         if gap is not None and ev.call_min_interval_s is None:
-            ev.call_min_interval_s = max(30.0, float(gap))
+            ev.call_min_interval_s = max(CALL_MIN_GAP_S, float(gap))
         return ev
 
     async def _on_failure(self, conn: Connector, h: Health, exc: Exception) -> float:

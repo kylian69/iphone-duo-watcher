@@ -155,11 +155,16 @@ class CallMeBotChannel:
         )
         body = r.text.lower()
         if r.status_code != 200 or any(mk in body for mk in self.REFUSAL_MARKERS):
-            raise ChannelError(f"CallMeBot HTTP {r.status_code}: {_page_text(r.text)[:400]}")
-        return _page_text(r.text)[:200]
+            raise ChannelError(f"CallMeBot HTTP {r.status_code}: {_short(_page_text(r.text))}")
+        return _short(_page_text(r.text))
 
 
 def _page_text(page: str) -> str:
     """Texte lisible d'une réponse HTML (le message de CallMeBot, sans les scripts)."""
     text = re.sub(r"<(script|style)[^>]*>.*?</\1>|<[^>]+>", " ", page, flags=re.S | re.I)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _short(text: str, limit: int = 600) -> str:
+    """Garde le début et surtout la fin (le résultat de l'appel y figure)."""
+    return text if len(text) <= limit else f"{text[:150]} … {text[-(limit - 150):]}"

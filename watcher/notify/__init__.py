@@ -92,7 +92,7 @@ class Notifier:
         while self._pending_calls:
             # Laisse le temps aux disponibilités simultanées d'arriver → un seul appel groupé
             await asyncio.sleep(self.group_window_s)
-            # L'alerte la plus pressée fixe l'écart (Apple : 30 s, autres : CALLMEBOT_MIN_INTERVAL_MINUTES)
+            # L'alerte la plus pressée fixe l'écart (Apple : 70 s, autres : CALLMEBOT_MIN_INTERVAL_MINUTES)
             gap = min(g for _, g in self._pending_calls)
             wait = self._cooldown_left(gap)
             if wait > 0:

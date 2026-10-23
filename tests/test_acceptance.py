@@ -188,33 +188,33 @@ def test_call_grouping_and_rate_limit(env):
     assert n._cooldown_left(300) > 250  # prochain appel différé (limite 5 min)
 
 
-def test_apple_call_gap_30s_only_for_apple(env):
+def test_apple_call_gap_70s_only_for_apple(env):
     import time
 
     svc, apis, store = env({})
     n: Notifier = svc.notifier
-    store.set_meta("last_call_ts", str(time.time() - 31))  # appel précédent il y a 31 s
+    store.set_meta("last_call_ts", str(time.time() - 71))  # appel précédent il y a 71 s
 
     async def scenario():
-        n.queue_call("iPhone Duo mis à jour chez Apple", 30)
+        n.queue_call("iPhone Duo mis à jour chez Apple", 70)
         await n.wait_calls()
 
     run(scenario())
-    assert len(apis.by("callmebot")) == 1  # Apple : 30 s suffisent
-    store.set_meta("last_call_ts", str(time.time() - 31))
-    assert n._cooldown_left(n.s.callmebot_min_interval_min * 60) > 250  # autres sites : toujours 5 min
+    assert len(apis.by("callmebot")) == 1  # Apple : 70 s suffisent
+    store.set_meta("last_call_ts", str(time.time() - 71))
+    assert n._cooldown_left(n.s.callmebot_min_interval_min * 60) > 200  # autres sites : toujours 5 min
 
     from watcher.models import Event
     from watcher.service import Service
 
     class _C:
-        opts = {"call_min_interval_s": 30}
+        opts = {"call_min_interval_s": 30}  # sous la limite CallMeBot → relevé à 70 s
 
     class _Other:
         opts = {}
 
     ev = Service._with_call_gap(_C(), Event(Priority.HIGH, "t", "b", call_text="x"))
-    assert ev.call_min_interval_s == 30
+    assert ev.call_min_interval_s == 70
     assert Service._with_call_gap(_Other(), Event(Priority.HIGH, "t", "b", call_text="x")).call_min_interval_s is None
 
 
